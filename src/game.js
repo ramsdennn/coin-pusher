@@ -1130,6 +1130,31 @@ function noteDelivery() {
 
 export function armedZoneIndex() { return armedZone; }
 
+/* THE PLAYER'S BUZZER - see the buzzer block in config.
+
+   Goes through selectZone rather than dropInto, so a press is exactly the
+   host's second click: same lights, same music, same timing.
+
+   Listens on the window in the CAPTURE phase and is registered before any
+   other key listener, then stops the event dead. That is what lets it work
+   while the cursor is in the points box, where the game's own key handler
+   deliberately ignores everything, and what keeps a press from skipping the
+   intro, which any other key does.
+
+   e.repeat is the held-down case. Without that check a player already leaning
+   on the button would drop the coin the instant the host lit a zone. */
+function listenForBuzzer() {
+  const B = CFG.buzzer;
+  if (!B || !B.enabled || !B.keys || !B.keys.length) return;
+  window.addEventListener('keydown', function (e) {
+    if (B.keys.indexOf(e.key) < 0 && B.keys.indexOf(e.code) < 0) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat || introOverlay || armedZone < 0) return;
+    selectZone(armedZone);
+  }, true);
+}
+
 export function dropInto(zone) {
   const z = Math.max(0, Math.min(DIMS.zoneCount - 1, zone | 0));
   const jitter = (Math.random() * 2 - 1) * DIMS.D * CFG.chute.entryJitterInCoins;
@@ -4213,7 +4238,11 @@ window.startCoinPusher = function (teamA, teamB) {
    and startTitleMusic scales itself by exactly that; the other way round and
    the music would come in at full and only settle when the slider was next
    touched. The music will not actually sound until the browser has seen a
-   gesture - see startTitleMusic for how that is handled. */
+   gesture - see startTitleMusic for how that is handled.
+
+   The buzzer goes first of all, because it has to see its key before any
+   other listener does - see listenForBuzzer. */
+listenForBuzzer();
 applyCursor();
 makeVolumeControl();
 makeSettings();

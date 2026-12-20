@@ -29,9 +29,15 @@ Press **F11** for full screen. Reloading the page resets everything.
 | | |
 |---|---|
 | Drop a coin | **Click one of the four panels** at the back, or keys **1**–**4** |
+| Let the coin go (the player's button) | **F8**, once a panel is lit |
 | Pause / restart the shelf | **SPACE** |
 | Single step (for a close look) | **S** |
 | Reset the machine | **R** |
+
+The first click on a panel lights it; a second click on it drops the coin. Or
+light it and let the player press the button, which sends **F8** and does
+nothing unless a panel is lit. The key is set in the `buzzer` block in
+`src/config.js`.
 
 Clicking anywhere else — the pile, the shelf, the cabinet — does nothing. Only
 the four chutes are clickable.

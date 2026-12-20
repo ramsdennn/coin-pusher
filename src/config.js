@@ -1785,6 +1785,43 @@ window.COIN_PUSHER_CONFIG = {
   },
 
   /* --------------------------------------------------------------------
+     THE PLAYER'S BUZZER
+
+     A real button the player presses to let the coin go. The host still
+     picks the zone with a click; the button only releases the one that is
+     lit, so WHEN it drops belongs to the player and WHERE does not.
+
+     With no zone lit it does nothing at all, so it can be mashed safely
+     between turns and while a coin is falling. Holding it down counts as one
+     press. The host's second click on the lit zone still drops the coin too,
+     for the night the button's battery dies.
+
+     The button is an ordinary keyboard as far as the computer can tell. Set
+     it to send one of the keys below, using the software that came with it.
+
+     Needs arming.enabled above - without arming there is never a lit zone.
+     -------------------------------------------------------------------- */
+  buzzer: {
+    enabled: true,
+
+    /* Which key or keys count as the buzzer. More than one is allowed, for a
+       second button: ['F8', 'F13'].
+
+       F8 because nothing in the game uses it, it types nothing into a score
+       or team name box, and Chrome and Edge give it no job on an ordinary
+       page. F13 is as good, if a button's software offers it.
+
+       Whatever is listed here stops doing anything else, on every screen, so
+       do NOT use:
+         1 2 3 4            pick the drop zones
+         R S Z, Space       reset, single step, sound test, pause
+         Enter              starts the game from the title screen
+         letters, numbers   could no longer be typed into a name or score
+         F5 F11 F12 Escape  belong to the browser */
+    keys: ['F8']
+  },
+
+  /* --------------------------------------------------------------------
      THE DROP CHUTE
      The coin does not drop straight onto the shelf. It goes in at the BACK
      of the machine, behind glass, and falls through a field of pegs before
