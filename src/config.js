@@ -1804,21 +1804,26 @@ window.COIN_PUSHER_CONFIG = {
   buzzer: {
     enabled: true,
 
-    /* Which key or keys count as the buzzer. More than one is allowed, for a
-       second button: ['F8', 'F13'].
+    /* Which key or keys count as the buzzer. Any one of them drops the coin.
 
-       F8 because nothing in the game uses it, it types nothing into a score
-       or team name box, and Chrome and Edge give it no job on an ordinary
-       page. F13 is as good, if a button's software offers it.
+       Enter because that is what the button actually sends. Measured at the
+       button itself: set to F8 in its own software, three presses out of
+       three still arrived as Enter - the setting never reached it.
 
-       Whatever is listed here stops doing anything else, on every screen, so
-       do NOT use:
+       F8 because it is the better key if that ever gets sorted out: nothing
+       else here uses it and it types nothing into a score or name box. On a
+       laptop keyboard it usually needs Fn held down.
+
+       Whatever is listed here stops doing anything else, on every screen. For
+       Enter that means the title screen starts from the START button only, and
+       a new number in the points box is saved by clicking away from it.
+
+       Do NOT use:
          1 2 3 4            pick the drop zones
          R S Z, Space       reset, single step, sound test, pause
-         Enter              starts the game from the title screen
          letters, numbers   could no longer be typed into a name or score
          F5 F11 F12 Escape  belong to the browser */
-    keys: ['F8']
+    keys: ['Enter', 'F8']
   },
 
   /* --------------------------------------------------------------------
