@@ -2493,6 +2493,7 @@ function makePointsBox() {
     'pointer-events:auto;' +
     'background:url(' + P.src + ') center/100% 100% no-repeat;';
   box.style.containerType = 'size';
+  guardPanel(box, P.src, 230);
 
   const inner = document.createElement('div');
   inner.style.cssText =
@@ -3485,6 +3486,7 @@ function makeSettings() {
     'aspect-ratio:' + S.aspect + ';' +
     'background:url(' + S.src + ') center/100% 100% no-repeat;' +
     'container-type:size;';
+  guardPanel(box, S.src, 660);
   box.hidden = true;
   box.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
 
@@ -3800,11 +3802,71 @@ function clampLightness(hex) {
   }, 0) >>> 0;
 }
 
+/* fetch() counts an error page as a success, so the answer is checked: it has
+   to be an OK reply and it has to be an SVG. Anything else is asked for again -
+   see CFG.panelRetry. The final failure stays in the cache on purpose, so a
+   colour picked later gets its plain panel at once instead of waiting through
+   every retry again. */
 function loadSvgText(src) {
-  if (!svgTextCache[src]) {
-    svgTextCache[src] = fetch(src).then(function (r) { return r.text(); });
-  }
+  const R = CFG.panelRetry;
+  const attempt = function (n) {
+    const opts = { cache: n > 1 ? 'reload' : 'default' };
+    if (window.AbortSignal && AbortSignal.timeout) {
+      opts.signal = AbortSignal.timeout(R.timeoutMs);
+    }
+    return fetch(src, opts).then(function (r) {
+      if (!r.ok) throw new Error(src + ' answered ' + r.status);
+      return r.text();
+    }).then(function (text) {
+      if (text.indexOf('<svg') < 0) throw new Error(src + ' is not an SVG');
+      return text;
+    }).catch(function (err) {
+      if (n >= R.attempts) throw err;
+      return new Promise(function (done) { setTimeout(done, R.waitMs * n); })
+        .then(function () { return attempt(n + 1); });
+    });
+  };
+  if (!svgTextCache[src]) svgTextCache[src] = attempt(1);
   return svgTextCache[src];
+}
+
+function svgUrl(text) {
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
+}
+
+/* The stand-in: a flat frame and a flat screen, on the artwork's own grid (480
+   wide, bar the START button) so the text sits exactly where it does on the
+   real panel. */
+function plainPanel(base, height, bezel, width) {
+  const w = width || 480;
+  return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + height +
+    '" width="' + w + '" height="' + height + '">' +
+    '<rect x="1" y="1" width="' + (w - 2) + '" height="' + (height - 2) + '" rx="' +
+      Math.round(bezel * 0.73) + '" fill="' + CFG.panelRetry.plainFrame + '"/>' +
+    '<rect x="' + bezel + '" y="' + bezel + '" width="' + (w - 2 * bezel) +
+      '" height="' + (height - 2 * bezel) + '" rx="' + Math.round(bezel * 0.3) +
+      '" fill="' + cssHex(base) + '"/></svg>');
+}
+
+/* The points box, the settings menu and START are never recoloured, so their
+   picture is an ordinary CSS background. This swaps in the checked copy, or the plain
+   stand-in if there is none. */
+function guardPanel(el, src, height, bezel, width) {
+  loadSvgText(src).then(svgUrl, function (err) {
+    console.warn('[panel] using a plain one:', err);
+    return plainPanel(CFG.panelRetry.plainNeutral, height, bezel || 30, width);
+  }).then(function (url) { el.style.backgroundImage = 'url("' + url + '")'; });
+}
+
+/* The points box is not built until START is clicked. Asking for its picture
+   now, while the names are being typed, means any retries are over by then. */
+if (CFG.pointsBox && CFG.pointsBox.enabled) {
+  loadSvgText(CFG.pointsBox.src).catch(function () { /* guardPanel reports it */ });
+}
+
+/* START's picture is set in index.html; without it the label is white on white. */
+if (document.getElementById('start')) {
+  guardPanel(document.getElementById('start'), 'assets/scoreboard/title-start.svg', 107, 14, 360);
 }
 
 /* Re-tint one panel. Parsed as a document rather than string-replaced: the
@@ -3829,8 +3891,7 @@ function recolourPanel(src, base) {
       if (st[1]) st[1].setAttribute('stop-color', lightenHex(base, T.sheen[1]));
       if (st[2]) st[2].setAttribute('stop-color', shadeHex(base, T.sheen[2]));
     }
-    return 'data:image/svg+xml;charset=utf-8,' +
-           encodeURIComponent(new XMLSerializer().serializeToString(doc.documentElement));
+    return svgUrl(new XMLSerializer().serializeToString(doc.documentElement));
   });
 }
 
@@ -3847,11 +3908,17 @@ function setTeamColour(i, hex) {
      it opens on the colour actually in use. */
   if (teamPicker[i]) teamPicker[i].value = cssHex(hex);
 
-  recolourPanel(T.fieldSrcs[i], hex).then(function (url) {
+  /* 107 and 307 are the two artworks' heights, 14 and 30 their bezels. */
+  recolourPanel(T.fieldSrcs[i], hex).catch(function () {
+    return plainPanel(hex, 107, 14);
+  }).then(function (url) {
     const el = document.getElementById(i ? 'teamB' : 'teamA');
     if (el) el.style.backgroundImage = 'url("' + url + '")';
   });
-  recolourPanel(T.panelSrcs[i], hex).then(function (url) {
+  recolourPanel(T.panelSrcs[i], hex).catch(function (err) {
+    console.warn('[panel] using a plain one:', err);
+    return plainPanel(hex, 307, 30);
+  }).then(function (url) {
     teamPanelUrl[i] = url;
     if (boards[i]) boards[i].box.style.backgroundImage = 'url("' + url + '")';
   });

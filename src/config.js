@@ -2337,6 +2337,29 @@ window.COIN_PUSHER_CONFIG = {
   },
 
   /* -------------------------------------------------------------------------
+     PANEL PICTURES THAT DO NOT ARRIVE
+
+     The panels are pictures fetched from the web, and one hiccup used to lose
+     them for the whole game: names and scores floating on the backdrop with
+     nothing behind them, seen on the live site on 24 December 2026.
+
+     Now each picture is asked for again if it fails, is not an SVG, or takes
+     too long. If it still has not arrived, a plain panel in the same colour
+     and shape is drawn instead, so the text always has something behind it.
+
+     The waits grow: 0.6s, 1.2s, 1.8s. Four tries that fail at once are over
+     in 3.6s, which is well inside the time it takes to type two team names.
+     ----------------------------------------------------------------------- */
+  panelRetry: {
+    attempts: 4,
+    waitMs: 600,        // before the second try; twice this before the third...
+    timeoutMs: 8000,    // give up on a single try after this long
+
+    plainFrame: '#ADB5C4',      // a mid tone from the chrome ramp
+    plainNeutral: 0x232327      // the screen colour of the two uncoloured panels
+  },
+
+  /* -------------------------------------------------------------------------
      THE SETTINGS MENU
 
      A cog under the volume mixer, in the same corner and on both screens.
