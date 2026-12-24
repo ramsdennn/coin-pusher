@@ -42,11 +42,18 @@ let titleBackdrop = null;
    the module being missing. Resolving it here needs no map entry at all. */
 const backdropModule = import('./backdrop.js' + new URL(import.meta.url).search);
 
-/* The panel pictures, as code - see CFG.panelRetry. An empty list if the file
-   is missing, which sends loadSvgText to the separate files instead. */
-const panelArt = import('./panel-art.js' + new URL(import.meta.url).search)
-  .then(function (m) { return m.PANEL_ART; })
-  .catch(function (err) { console.warn('[panel] pictures not bundled:', err); return {}; });
+/* The panel pictures, as code - see CFG.panelRetry. WAITED FOR, and that is the
+   point: START stays on LOADING until this file has finished, so however fast
+   anyone clicks, the pictures are already here. An empty list if they are
+   missing or stuck, which sends loadSvgText to the separate files instead. */
+const panelArt = await Promise.race([
+  import('./panel-art.js' + new URL(import.meta.url).search)
+    .then(function (m) { return m.PANEL_ART; })
+    .catch(function (err) { console.warn('[panel] pictures not bundled:', err); return {}; }),
+  new Promise(function (done) {
+    setTimeout(function () { done({}); }, window.COIN_PUSHER_CONFIG.panelRetry.timeoutMs);
+  })
+]);
 let acc = 0, last = 0, fps = 0;
 let stepCount = 0, presettleSteps = 0;
 let phase = 0, running = CFG.shelf.startRunning;
@@ -3832,7 +3839,7 @@ function loadSvgText(src) {
     });
   };
   if (!svgTextCache[src]) {
-    svgTextCache[src] = panelArt.then(function (art) { return art[src] || attempt(1); });
+    svgTextCache[src] = panelArt[src] ? Promise.resolve(panelArt[src]) : attempt(1);
   }
   return svgTextCache[src];
 }

@@ -2348,6 +2348,9 @@ window.COIN_PUSHER_CONFIG = {
      they arrive when the game does. tools/bundle-panels.py writes that file and
      has to be run again after any change to the artwork.
 
+     START waits for them. Pressing it the moment it appeared, with the pictures
+     still on their way, is what showed the gaps.
+
      Behind every picture is a block of flat colour, drawn by the browser rather
      than loaded, so even with no picture at all the text can be read.
 
@@ -2357,7 +2360,8 @@ window.COIN_PUSHER_CONFIG = {
   panelRetry: {
     attempts: 4,
     waitMs: 600,        // before the second try; twice this before the third...
-    timeoutMs: 8000,    // give up on a single try after this long
+    timeoutMs: 8000,    // give up on a single try after this long, and the
+                        // longest START will wait for the pictures
 
     /* The screen colour of the panels that belong to neither team. */
     neutral: 0x232327
