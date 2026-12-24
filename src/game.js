@@ -41,6 +41,12 @@ let titleBackdrop = null;
    browser lets go of its cached copy of the page, which looks exactly like
    the module being missing. Resolving it here needs no map entry at all. */
 const backdropModule = import('./backdrop.js' + new URL(import.meta.url).search);
+
+/* The panel pictures, as code - see CFG.panelRetry. An empty list if the file
+   is missing, which sends loadSvgText to the separate files instead. */
+const panelArt = import('./panel-art.js' + new URL(import.meta.url).search)
+  .then(function (m) { return m.PANEL_ART; })
+  .catch(function (err) { console.warn('[panel] pictures not bundled:', err); return {}; });
 let acc = 0, last = 0, fps = 0;
 let stepCount = 0, presettleSteps = 0;
 let phase = 0, running = CFG.shelf.startRunning;
@@ -2288,8 +2294,7 @@ function makeRightColumn() {
       /* The column is pointer-events:none so clicks fall through to the
          machine; the panels opt back IN, because they are the one part of the
          overlay that is meant to be clicked. */
-      'pointer-events:auto;cursor:pointer;' +
-      'background:url(' + S.srcs[i] + ') center/100% 100% no-repeat;';
+      'pointer-events:auto;cursor:pointer;';
     /* Text is sized in cqh - a percentage of this box's own height - so it
        scales with the chrome around it rather than with the window. */
     box.style.containerType = 'size';
@@ -2421,7 +2426,11 @@ function makeRightColumn() {
     row.appendChild(box);
     /* A colour chosen on the title screen was picked before this panel
        existed, so it is applied here rather than only when it is chosen. */
-    if (teamPanelUrl[i]) box.style.backgroundImage = 'url("' + teamPanelUrl[i] + '")';
+    if (CFG.teamColour && CFG.teamColour.enabled) {
+      paintPanel(box, S.teamColours[i], teamPanelUrl[i]);
+    } else {
+      guardPanel(box, S.srcs[i], S.teamColours[i]);
+    }
 
     const board = { box: box, name: name, score: score, mult: mult,
                     shownName: null, shownScore: null, shownMult: false };
@@ -2490,10 +2499,9 @@ function makePointsBox() {
     'aspect-ratio:' + P.aspect + ';' +
     'right:' + (P.rightFraction * 100).toFixed(3) + '%;' +
     'bottom:' + (P.bottomFraction * 100).toFixed(3) + '%;' +
-    'pointer-events:auto;' +
-    'background:url(' + P.src + ') center/100% 100% no-repeat;';
+    'pointer-events:auto;';
   box.style.containerType = 'size';
-  guardPanel(box, P.src, 230);
+  guardPanel(box, P.src);
 
   const inner = document.createElement('div');
   inner.style.cssText =
@@ -3484,9 +3492,8 @@ function makeSettings() {
     'width:min(' + (S.widthFraction * 100) + 'vw, ' +
                    (S.maxHeightFraction * 100) + 'vh);' +
     'aspect-ratio:' + S.aspect + ';' +
-    'background:url(' + S.src + ') center/100% 100% no-repeat;' +
     'container-type:size;';
-  guardPanel(box, S.src, 660);
+  guardPanel(box, S.src);
   box.hidden = true;
   box.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
 
@@ -3802,11 +3809,9 @@ function clampLightness(hex) {
   }, 0) >>> 0;
 }
 
-/* fetch() counts an error page as a success, so the answer is checked: it has
-   to be an OK reply and it has to be an SVG. Anything else is asked for again -
-   see CFG.panelRetry. The final failure stays in the cache on purpose, so a
-   colour picked later gets its plain panel at once instead of waiting through
-   every retry again. */
+/* The panels come from the bundle. Anything else is fetched, and fetch() counts
+   an error page as a success, so the answer is checked: it has to be an OK reply
+   and it has to be an SVG, or it is asked for again - see CFG.panelRetry. */
 function loadSvgText(src) {
   const R = CFG.panelRetry;
   const attempt = function (n) {
@@ -3826,7 +3831,9 @@ function loadSvgText(src) {
         .then(function () { return attempt(n + 1); });
     });
   };
-  if (!svgTextCache[src]) svgTextCache[src] = attempt(1);
+  if (!svgTextCache[src]) {
+    svgTextCache[src] = panelArt.then(function (art) { return art[src] || attempt(1); });
+  }
   return svgTextCache[src];
 }
 
@@ -3834,39 +3841,30 @@ function svgUrl(text) {
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
 }
 
-/* The stand-in: a flat frame and a flat screen, on the artwork's own grid (480
-   wide, bar the START button) so the text sits exactly where it does on the
-   real panel. */
-function plainPanel(base, height, bezel, width) {
-  const w = width || 480;
-  return svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + height +
-    '" width="' + w + '" height="' + height + '">' +
-    '<rect x="1" y="1" width="' + (w - 2) + '" height="' + (height - 2) + '" rx="' +
-      Math.round(bezel * 0.73) + '" fill="' + CFG.panelRetry.plainFrame + '"/>' +
-    '<rect x="' + bezel + '" y="' + bezel + '" width="' + (w - 2 * bezel) +
-      '" height="' + (height - 2 * bezel) + '" rx="' + Math.round(bezel * 0.3) +
-      '" fill="' + cssHex(base) + '"/></svg>');
+/* Draw a panel: its picture, over a block of flat colour that is always there.
+   The block is a gradient of one colour, so there is nothing to load or decode,
+   and it stops just short of the frame's rounded corners, so the picture hides
+   it completely. */
+function paintPanel(el, base, url) {
+  const c = cssHex(base);
+  el.style.backgroundImage =
+    (url ? 'url("' + url + '"), ' : '') + 'linear-gradient(' + c + ',' + c + ')';
+  el.style.backgroundSize = (url ? '100% 100%, ' : '') + '96% 94%';
+  el.style.backgroundPosition = 'center';
+  el.style.backgroundRepeat = 'no-repeat';
 }
 
-/* The points box, the settings menu and START are never recoloured, so their
-   picture is an ordinary CSS background. This swaps in the checked copy, or the plain
-   stand-in if there is none. */
-function guardPanel(el, src, height, bezel, width) {
-  loadSvgText(src).then(svgUrl, function (err) {
-    console.warn('[panel] using a plain one:', err);
-    return plainPanel(CFG.panelRetry.plainNeutral, height, bezel || 30, width);
-  }).then(function (url) { el.style.backgroundImage = 'url("' + url + '")'; });
-}
-
-/* The points box is not built until START is clicked. Asking for its picture
-   now, while the names are being typed, means any retries are over by then. */
-if (CFG.pointsBox && CFG.pointsBox.enabled) {
-  loadSvgText(CFG.pointsBox.src).catch(function () { /* guardPanel reports it */ });
+/* A panel whose colour never changes: the block now, the picture in a moment. */
+function guardPanel(el, src, base) {
+  if (base === undefined) base = CFG.panelRetry.neutral;
+  paintPanel(el, base);
+  loadSvgText(src).then(function (text) { paintPanel(el, base, svgUrl(text)); },
+    function (err) { console.warn('[panel] no picture:', err); });
 }
 
 /* START's picture is set in index.html; without it the label is white on white. */
 if (document.getElementById('start')) {
-  guardPanel(document.getElementById('start'), 'assets/scoreboard/title-start.svg', 107, 14, 360);
+  guardPanel(document.getElementById('start'), 'assets/scoreboard/title-start.svg');
 }
 
 /* Re-tint one panel. Parsed as a document rather than string-replaced: the
@@ -3908,19 +3906,16 @@ function setTeamColour(i, hex) {
      it opens on the colour actually in use. */
   if (teamPicker[i]) teamPicker[i].value = cssHex(hex);
 
-  /* 107 and 307 are the two artworks' heights, 14 and 30 their bezels. */
-  recolourPanel(T.fieldSrcs[i], hex).catch(function () {
-    return plainPanel(hex, 107, 14);
-  }).then(function (url) {
-    const el = document.getElementById(i ? 'teamB' : 'teamA');
-    if (el) el.style.backgroundImage = 'url("' + url + '")';
-  });
+  const field = document.getElementById(i ? 'teamB' : 'teamA');
+  if (field && !teamPanelUrl[i]) paintPanel(field, hex);
+  recolourPanel(T.fieldSrcs[i], hex).catch(function () { return null; })
+    .then(function (url) { if (field) paintPanel(field, hex, url); });
   recolourPanel(T.panelSrcs[i], hex).catch(function (err) {
-    console.warn('[panel] using a plain one:', err);
-    return plainPanel(hex, 307, 30);
+    console.warn('[panel] no picture:', err);
+    return null;
   }).then(function (url) {
     teamPanelUrl[i] = url;
-    if (boards[i]) boards[i].box.style.backgroundImage = 'url("' + url + '")';
+    if (boards[i]) paintPanel(boards[i].box, hex, url);
   });
 
   /* The tubes read scoreboard.teamColours, so a repaint is all they need. */

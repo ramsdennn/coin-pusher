@@ -2339,24 +2339,28 @@ window.COIN_PUSHER_CONFIG = {
   /* -------------------------------------------------------------------------
      PANEL PICTURES THAT DO NOT ARRIVE
 
-     The panels are pictures fetched from the web, and one hiccup used to lose
-     them for the whole game: names and scores floating on the backdrop with
-     nothing behind them, seen on the live site on 24 December 2026.
+     The panels used to be separate downloads, and one that went missing left
+     its text floating on the backdrop with nothing behind it. Seen on the live
+     site on 24 December 2026: the score panels in one game, the settings menu
+     in the next.
 
-     Now each picture is asked for again if it fails, is not an SVG, or takes
-     too long. If it still has not arrived, a plain panel in the same colour
-     and shape is drawn instead, so the text always has something behind it.
+     Now the pictures are part of the game's own code, in src/panel-art.js, so
+     they arrive when the game does. tools/bundle-panels.py writes that file and
+     has to be run again after any change to the artwork.
 
-     The waits grow: 0.6s, 1.2s, 1.8s. Four tries that fail at once are over
-     in 3.6s, which is well inside the time it takes to type two team names.
+     Behind every picture is a block of flat colour, drawn by the browser rather
+     than loaded, so even with no picture at all the text can be read.
+
+     The tries below are only for a picture that is missing from that file. The
+     waits grow: 0.6s, 1.2s, 1.8s.
      ----------------------------------------------------------------------- */
   panelRetry: {
     attempts: 4,
     waitMs: 600,        // before the second try; twice this before the third...
     timeoutMs: 8000,    // give up on a single try after this long
 
-    plainFrame: '#ADB5C4',      // a mid tone from the chrome ramp
-    plainNeutral: 0x232327      // the screen colour of the two uncoloured panels
+    /* The screen colour of the panels that belong to neither team. */
+    neutral: 0x232327
   },
 
   /* -------------------------------------------------------------------------

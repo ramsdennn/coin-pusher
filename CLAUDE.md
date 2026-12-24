@@ -8,5 +8,6 @@ Tipping Point-themed 3D coin pusher (Three.js + Rapier) for Sean's family quiz n
 - `window.CP` (exists once the game has started) has test hooks: `nextDropType`, `awardItem`, `selectTeam`, `setScore`, `resetPile`, `resetPileSeeded(seed)`, `turnMultiplier`. Use them rather than driving the physics.
 - Speed and ×2 on/off persist in `localStorage['coinPusher.settings']`. Turning ×2 OFF deletes tokens on the board; ON doesn't restore them — RESET BOARD does. This looked like a bug once.
 - Browser-pane testing: the first click after `navigate` is often swallowed (retry); the console buffer keeps old errors across reloads; screenshots never show the OS cursor.
+- The panel pictures are drawn from `src/panel-art.js`, not from `assets/scoreboard` directly. After changing any of that artwork, run `py tools/bundle-panels.py`.
 
 How Sean works: he asks for a **playback before you start**, then says "go". "Diagnose before fixing" means diagnose only — he decides. Measure and state the numbers; several confident conclusions here were reversed by measurement. Use his source files for artwork — he rejected a hand-reconstructed icon outright.
